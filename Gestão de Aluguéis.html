@@ -143,9 +143,14 @@
         #rent-rows tr td:nth-child(12) { grid-column: 8 / 11; grid-row: 2; }  /* Descrição */
         #rent-rows tr td:nth-child(13) { grid-column: 11 / 13; grid-row: 2; } /* IR retido */
         #rent-rows tr td:nth-child(14) { grid-column: 1 / -1; grid-row: 3; }  /* Cálculo fiscal (entre a 2ª e a 3ª linha) */
-        #rent-rows tr td:nth-child(15) { grid-column: 5 / 9; grid-row: 4; }   /* Aluguel Recebido */
-        #rent-rows tr td:nth-child(16) { grid-column: 9 / 13; grid-row: 4; }  /* Subtotal */
+        #rent-rows tr td:nth-child(15) { grid-column: 1 / 10; grid-row: 4; }   /* Aluguel Recebido */
+        #rent-rows tr td:nth-child(16) { grid-column: 10 / 13; grid-row: 4; }  /* Subtotal */
         #rent-rows tr td:nth-child(17) { grid-column: 1 / -1; grid-row: 5; border-top: 1px solid #e2e8f0; padding-top: 0.75rem !important; }
+        .portal-fields { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0.5rem; }
+        .portal-fields > div:nth-child(1) { grid-column: span 4; }
+        .portal-fields > div:nth-child(2), .portal-fields > div:nth-child(3) { grid-column: span 2; }
+        .portal-fields > div:nth-child(4) { grid-column: span 4; }
+        .portal-fields > div { min-width: 0; }
         #rent-rows tr td:nth-child(17) > div {
             display: grid;
             grid-template-columns: repeat(6, minmax(120px, 1fr));
@@ -276,16 +281,31 @@
             #rent-rows tr td:not(:nth-child(14)):not(:nth-child(17)) { grid-column: span 1; }
             #rent-rows tr td:nth-child(8), #rent-rows tr td:nth-child(9), #rent-rows tr td:nth-child(10), #rent-rows tr td:nth-child(11), #rent-rows tr td:nth-child(12), #rent-rows tr td:nth-child(13), #rent-rows tr td:nth-child(15), #rent-rows tr td:nth-child(16), #rent-rows tr td:nth-child(17) { width: auto; justify-self: stretch; margin-left: 0; grid-row: auto; }
             #rent-rows tr td:nth-child(14) { grid-column: 1 / -1; grid-row: auto; }
+            .portal-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .portal-fields > div:nth-child(n) { grid-column: span 1; }
             #rent-rows tr td:nth-child(17) > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             #rent-rows tr td:nth-child(17) .row-controls { grid-column: 1 / -1; }
         }
         @media (max-width: 520px) {
             #rent-rows tr { grid-template-columns: 1fr; }
             #rent-rows tr td:not(:nth-child(14)):not(:nth-child(17)) { grid-column: 1; }
+            .portal-fields { grid-template-columns: 1fr; }
+            .portal-fields > div:nth-child(n) { grid-column: 1; }
             #rent-rows tr td:nth-child(17) > div { grid-template-columns: 1fr; }
             #rent-rows tr td:nth-child(17) .row-controls { grid-column: auto; }
         }
 
+        /* Exibe um único formulário de inquilino por vez, sem remover os demais do DOM.
+           Assim os cálculos, relatórios e armazenamento continuam abrangendo todos. */
+        #rent-rows tr.tenant-hidden { display: none !important; }
+        #tenant-tabs { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
+        .tenant-tab { padding: .65rem .9rem; border: 1px solid #cbd5e1; border-radius: .65rem;
+            background: #f8fafc; color: #334155; font-size: .78rem; font-weight: 700;
+            max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .tenant-tab:hover { background: #e0f2fe; }
+        .tenant-tab[aria-selected="true"] { background: #0369a1; border-color: #0369a1; color: white; }
+        .tenant-tab-add { background: #ecfdf5; border-color: #6ee7b7; color: #047857; }
+        .tenant-tab-add:hover { background: #d1fae5; }
         /* Popup pontual para copiar mensagem do WhatsApp */
         #whatsapp-popup { display:none; position:fixed; inset:0; z-index:1000; align-items:center; justify-content:center; padding:1rem; background:rgba(15,23,42,.68); }
         #whatsapp-popup.ativo { display:flex; }
@@ -415,6 +435,66 @@
             </div>
 
 
+            <!-- Painel de Controles e Ações -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+
+                  <!-- Abas individuais do mês selecionado -->
+                  <div class="space-y-2">
+                      <div class="flex flex-wrap justify-between items-center gap-2">
+                          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Inquilinos de <span id="tenant-month-label">Janeiro</span> / <span id="tenant-year-label">2027</span></h3>
+                      </div>
+                      <div id="tenant-tabs" role="tablist" aria-label="Inquilinos do mês"></div>
+                  </div>
+                  <!-- Tabela Responsiva de Aluguéis -->
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                    <table id="main-table" class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-slate-900 text-white font-bold uppercase tracking-wider text-[11px]">
+                                <th class="py-3 px-3 text-center w-[50px]">Ordem</th>
+                                <th class="py-3 px-3 w-[18%]">Inquilino/Contato</th>
+                                <th class="py-3 px-3 w-[10%]">Unidade</th>
+                                <th class="py-3 px-3 w-[18%]">E-mail</th>
+                                <th class="py-3 px-3 w-[12%]">Data Pagto</th>
+                                <th class="py-3 px-3 w-[8%]">Reajuste</th>
+                                <th class="py-3 px-3 w-[10%]">CDC IPTU</th>
+                                <th class="py-3 px-3 w-[12%]">Depósito</th>
+                                <th class="py-3 px-3 w-[10%]">Aluguel</th>
+                                <th class="py-3 px-3 w-[10%]">Extras</th>
+                                <th class="py-3 px-3 w-[14%]">Descrição do Extra</th>
+                                <th class="py-3 px-3 w-[12%]">IR retido na fonte</th>
+                                <th class="py-3 px-3 w-[12%]">Cálculo fiscal</th>
+                                <th class="py-3 px-3 w-[12%]">Aluguel Recebido</th>
+                                <th class="py-3 px-3 w-[10%]">Subtotal</th>
+                                <th class="py-3 px-3 text-center w-[160px]">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rent-rows" class="divide-y divide-slate-100 bg-white font-medium text-slate-700">
+                            <!-- Linhas injetadas dinamicamente -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Resumo fiscal do mês -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <span class="block text-[10px] uppercase font-bold text-slate-500 tracking-wider">Base tributável PF do mês</span>
+                        <b id="res-base-pf" class="block text-base font-black text-slate-800 mt-1">R$ 0,00</b>
+                    </div>
+                    <div class="bg-sky-50 border border-sky-200 rounded-xl p-3">
+                        <span class="block text-[10px] uppercase font-bold text-sky-700 tracking-wider">Carnê-leão PF do mês (locador recolhe)</span>
+                        <b id="res-carne" class="block text-base font-black text-sky-800 mt-1">R$ 0,00</b>
+                    </div>
+                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-3">
+                        <span class="block text-[10px] uppercase font-bold text-amber-700 tracking-wider">IRRF retido pelas PJ no mês</span>
+                        <b id="res-irpj" class="block text-base font-black text-amber-800 mt-1">R$ 0,00</b>
+                    </div>
+                </div>
+                <p id="res-aviso" style="display:none" class="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"></p>
+                <p class="text-[11px] text-slate-500 leading-relaxed">
+                    Cálculos estimados com a mesma lógica do Simulador IRPF 2026 (tabela mensal progressiva, redução da Lei 15.270/2025 e descontos da fonte pagadora). <strong>PF:</strong> o carnê-leão do mês é calculado sobre a soma das bases PF e rateado entre as linhas PF pela proporção de cada base. <strong>PJ:</strong> o IR é retido pela empresa sobre o aluguel, sem deduções pessoais. Encargos (IPTU, condomínio, administração) abatem a base quando informados. "Extras" não entram na base. Informe previdência, dependentes e pensão em apenas uma linha PF por mês (o sistema soma as deduções de todas as linhas PF). Para IR digitado manualmente, escolha "Manual" na fonte pagadora. Confira com seu contador.
+                </p>
+            </div>
+
               <!-- Dashboard Executivo Integrado -->
               <section id="dashboard-executivo" class="space-y-4" aria-label="Dashboard executivo">
                   <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
@@ -477,59 +557,6 @@
                   </div>
               </section>
 
-            <!-- Painel de Controles e Ações -->
-            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
-
-                <!-- Tabela Responsiva de Aluguéis -->
-                <div class="overflow-x-auto rounded-xl border border-slate-200">
-                    <table id="main-table" class="w-full text-left text-xs border-collapse">
-                        <thead>
-                            <tr class="bg-slate-900 text-white font-bold uppercase tracking-wider text-[11px]">
-                                <th class="py-3 px-3 text-center w-[50px]">Ordem</th>
-                                <th class="py-3 px-3 w-[18%]">Inquilino/Contato</th>
-                                <th class="py-3 px-3 w-[10%]">Unidade</th>
-                                <th class="py-3 px-3 w-[18%]">E-mail</th>
-                                <th class="py-3 px-3 w-[12%]">Data Pagto</th>
-                                <th class="py-3 px-3 w-[8%]">Reajuste</th>
-                                <th class="py-3 px-3 w-[10%]">CDC IPTU</th>
-                                <th class="py-3 px-3 w-[12%]">Depósito</th>
-                                <th class="py-3 px-3 w-[10%]">Aluguel</th>
-                                <th class="py-3 px-3 w-[10%]">Extras</th>
-                                <th class="py-3 px-3 w-[14%]">Descrição do Extra</th>
-                                <th class="py-3 px-3 w-[12%]">IR retido na fonte</th>
-                                <th class="py-3 px-3 w-[12%]">Cálculo fiscal</th>
-                                <th class="py-3 px-3 w-[12%]">Aluguel Recebido</th>
-                                <th class="py-3 px-3 w-[10%]">Subtotal</th>
-                                <th class="py-3 px-3 text-center w-[160px]">Ações</th>
-                            </tr>
-                        </thead>
-                        <tbody id="rent-rows" class="divide-y divide-slate-100 bg-white font-medium text-slate-700">
-                            <!-- Linhas injetadas dinamicamente -->
-                        </tbody>
-                    </table>
-                </div>
-
-                <!-- Resumo fiscal do mês -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                        <span class="block text-[10px] uppercase font-bold text-slate-500 tracking-wider">Base tributável PF do mês</span>
-                        <b id="res-base-pf" class="block text-base font-black text-slate-800 mt-1">R$ 0,00</b>
-                    </div>
-                    <div class="bg-sky-50 border border-sky-200 rounded-xl p-3">
-                        <span class="block text-[10px] uppercase font-bold text-sky-700 tracking-wider">Carnê-leão PF do mês (locador recolhe)</span>
-                        <b id="res-carne" class="block text-base font-black text-sky-800 mt-1">R$ 0,00</b>
-                    </div>
-                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-3">
-                        <span class="block text-[10px] uppercase font-bold text-amber-700 tracking-wider">IRRF retido pelas PJ no mês</span>
-                        <b id="res-irpj" class="block text-base font-black text-amber-800 mt-1">R$ 0,00</b>
-                    </div>
-                </div>
-                <p id="res-aviso" style="display:none" class="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"></p>
-                <p class="text-[11px] text-slate-500 leading-relaxed">
-                    Cálculos estimados com a mesma lógica do Simulador IRPF 2026 (tabela mensal progressiva, redução da Lei 15.270/2025 e descontos da fonte pagadora). <strong>PF:</strong> o carnê-leão do mês é calculado sobre a soma das bases PF e rateado entre as linhas PF pela proporção de cada base. <strong>PJ:</strong> o IR é retido pela empresa sobre o aluguel, sem deduções pessoais. Encargos (IPTU, condomínio, administração) abatem a base quando informados. "Extras" não entram na base. Informe previdência, dependentes e pensão em apenas uma linha PF por mês (o sistema soma as deduções de todas as linhas PF). Para IR digitado manualmente, escolha "Manual" na fonte pagadora. Confira com seu contador.
-                </p>
-            </div>
-
         </div>
 
         <!-- Área de Impressão -->
@@ -550,7 +577,8 @@
 <script>
     const meses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
     let currentYear = localStorage.getItem('selected_year') || new Date().getFullYear();
-    let currentMonthIdx = parseInt(localStorage.getItem('selected_month') || '0', 10);
+      let currentMonthIdx = parseInt(localStorage.getItem('selected_month') || '0', 10);
+      let activeTenantIndex = 0;
     if (!Number.isInteger(currentMonthIdx) || currentMonthIdx < 0 || currentMonthIdx > 11) currentMonthIdx = 0;
 
     /* ===== Utilitários de formatação monetária (padrão brasileiro) ===== */
@@ -721,7 +749,47 @@
         }
     }
 
-    function criarLinha() {
+      function renderTenantTabs() {
+          const rows = Array.from(document.querySelectorAll('#rent-rows tr'));
+          const holder = document.getElementById('tenant-tabs');
+          if (!holder) return;
+          holder.replaceChildren();
+          if (activeTenantIndex >= rows.length) activeTenantIndex = Math.max(0, rows.length - 1);
+          document.getElementById('tenant-month-label').textContent = meses[currentMonthIdx];
+          document.getElementById('tenant-year-label').textContent = currentYear;
+          rows.forEach((row, index) => {
+              const unidade = row.querySelector('.in-unidade').value.trim();
+              const tab = document.createElement('button');
+              tab.type = 'button';
+              tab.className = 'tenant-tab';
+              tab.id = `tenant-tab-${index}`;
+              tab.setAttribute('role', 'tab');
+              tab.setAttribute('aria-controls', 'main-table');
+              tab.title = unidade || `Unidade ${index + 1}`;
+              tab.textContent = unidade || `Unidade ${index + 1}`;
+              tab.onclick = () => setActiveTenant(index);
+              holder.appendChild(tab);
+          });
+          const add = document.createElement('button');
+          add.type = 'button';
+          add.className = 'tenant-tab tenant-tab-add';
+          add.textContent = '+ Novo inquilino';
+          add.onclick = () => addRow();
+          holder.appendChild(add);
+          setActiveTenant(activeTenantIndex);
+      }
+      function setActiveTenant(index) {
+          const rows = Array.from(document.querySelectorAll('#rent-rows tr'));
+          if (!rows.length) return;
+          activeTenantIndex = Math.max(0, Math.min(index, rows.length - 1));
+          rows.forEach((row, i) => row.classList.toggle('tenant-hidden', i !== activeTenantIndex));
+          document.querySelectorAll('#tenant-tabs [role="tab"]').forEach((tab, i) => {
+              const selected = i === activeTenantIndex;
+              tab.setAttribute('aria-selected', String(selected));
+              tab.tabIndex = selected ? 0 : -1;
+          });
+      }
+      function criarLinha() {
         const tr = document.createElement('tr');
         tr.className = "hover:bg-slate-50 transition border-b border-slate-100";
         tr.innerHTML = createRowHTML();
@@ -752,6 +820,7 @@
         row.querySelector('.in-simpl').value = d.simpl === 'nao' ? 'nao' : 'sim';
         row.querySelector('.in-encpj').value = d.encpj === 'bruto' ? 'bruto' : 'abater';
         row.querySelector('.in-ir').value = d.ir ? formatBR(d.ir) : '';
+        row.querySelector('.in-portal-link').value = d.portalLink || '';
         row.querySelector('.in-portal-id').value = d.portalId || '';
         row.querySelector('.in-portal-senha').value = d.portalSenha || '';
         if (copia) {
@@ -796,8 +865,8 @@
                     <button class="btn-move w-7 h-5 bg-slate-100 hover:bg-brand-600 hover:text-white border border-slate-300 rounded text-slate-600 flex items-center justify-center font-bold text-xs transition" onclick="mover(this, 1)"><i class="fa-solid fa-chevron-down text-[10px]"></i></button>
                 </div>
             </td>
-            <td class="p-2"><div class="row-tenant-title"></div><input type="text" class="in-name w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-md text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none transition" oninput="updateRowTitle(this); saveData(false)"></td>
-            <td class="p-2"><input type="text" class="in-unidade w-full px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-md text-xs text-slate-700 focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none transition" placeholder="Ex: Apto 12" oninput="saveData(false)"></td>
+            <td class="p-2"><div class="row-tenant-title"></div><input type="text" class="in-name w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-md text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none transition" oninput="updateRowTitle(this); renderTenantTabs(); saveData(false)"></td>
+            <td class="p-2"><input type="text" class="in-unidade w-full px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-md text-xs text-slate-700 focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none transition" placeholder="Ex: Apto 12" oninput="renderTenantTabs(); saveData(false)"></td>
             <td class="p-2"><input type="text" class="in-email w-full px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-md text-xs text-slate-700 focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none transition" placeholder="email1@gmail.com; email2@gmail.com" oninput="saveData(false)"></td>
             <td class="p-2"><input type="date" class="in-date w-full px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-md text-xs text-slate-700 focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none transition" oninput="saveData(false)"></td>
             <td class="p-2"><input type="text" class="in-reajuste w-full px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-md text-xs text-slate-700 focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none transition" placeholder="Ex: Mar" oninput="saveData(false)"></td>
@@ -865,7 +934,11 @@
                 </div>
             </td>
               <td class="p-2">
-                  <div class="grid grid-cols-3 gap-2">
+                <div class="portal-fields">
+                      <div>
+                          <label class="block mb-1 text-[9px] font-bold uppercase text-slate-500">Link do Portal</label>
+                        <input type="text" class="in-portal-link w-full px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-md text-xs text-slate-700 focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none transition" placeholder="https://..." oninput="saveData(false)">
+                    </div>
                       <div>
                           <label class="block mb-1 text-[9px] font-bold uppercase text-slate-500">ID Portal</label>
                           <input type="text" class="in-portal-id w-full px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-md text-xs text-slate-700 focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none transition" placeholder="ID do portal" oninput="saveData(false)">
@@ -932,22 +1005,31 @@
             data[index] = data[novoIndex];
             data[novoIndex] = temp;
             localStorage.setItem(`data_${currentYear}_mes_${currentMonthIdx}`, JSON.stringify(data));
-            loadMonthData(currentMonthIdx);
-        }
-    }
+              loadMonthData(currentMonthIdx);
+              setActiveTenant(novoIndex);
+          }
+      }
 
-    function addRow(btn = null) {
+      function addRow(btn = null) {
         const tbody = document.getElementById('rent-rows');
         const newRow = criarLinha();
         if (btn) btn.closest('tr').after(newRow);
         else tbody.appendChild(newRow);
-        recalcMes();
-        saveData(false);
-    }
+          activeTenantIndex = Array.from(tbody.children).indexOf(newRow);
+          recalcMes();
+          saveData(false);
+          renderTenantTabs();
+      }
 
-    function deleteRow(btn) {
-        if(confirm("Excluir esta linha?")) { btn.closest('tr').remove(); recalcMes(); saveData(false); }
-    }
+      function deleteRow(btn) {
+          if(confirm("Excluir este inquilino?")) {
+              const row = btn.closest('tr');
+              const index = Array.from(row.parentNode.children).indexOf(row);
+              row.remove();
+              if (index < activeTenantIndex) activeTenantIndex--;
+              recalcMes(); saveData(false); renderTenantTabs();
+          }
+      }
 
     function autoCalc() {
         recalcMes();
@@ -959,7 +1041,7 @@
             n: row.querySelector('.in-name').value, unidade: row.querySelector('.in-unidade').value, email: row.querySelector('.in-email').value, d: row.querySelector('.in-date').value,
             r: row.querySelector('.in-reajuste').value, v: row.querySelector('.in-val').value, 
             e: row.querySelector('.in-extra').value, ed: row.querySelector('.in-extra-desc').value, dest: row.querySelector('.in-destino').value,
-            ir: row.querySelector('.in-ir').value, recebido: row.querySelector('.in-recebido').value, cdc: row.querySelector('.in-cdc').value, portalId: row.querySelector('.in-portal-id').value, portalSenha: row.querySelector('.in-portal-senha').value,
+            ir: row.querySelector('.in-ir').value, recebido: row.querySelector('.in-recebido').value, cdc: row.querySelector('.in-cdc').value, portalLink: row.querySelector('.in-portal-link').value, portalId: row.querySelector('.in-portal-id').value, portalSenha: row.querySelector('.in-portal-senha').value,
             fonte: row.querySelector('.in-fonte').value, enc: row.querySelector('.in-enc').value, prev: row.querySelector('.in-prev').value,
             deps: row.querySelector('.in-deps').value, pensao: row.querySelector('.in-pensao').value,
             simpl: row.querySelector('.in-simpl').value, encpj: row.querySelector('.in-encpj').value
@@ -981,8 +1063,13 @@
                 tbody.appendChild(row);
             });
         }
-        if(tbody.children.length === 0) for(let i=0; i < 5; i++) addRow();
-        recalcMes();
+          if(tbody.children.length === 0) {
+              for(let i=0; i < 5; i++) tbody.appendChild(criarLinha());
+              saveData(false);
+          }
+          activeTenantIndex = 0;
+          recalcMes();
+          renderTenantTabs();
         if (typeof atualizarDashboardExecutivo === 'function') atualizarDashboardExecutivo();
     }
 
@@ -1029,13 +1116,14 @@
         const tbody = document.getElementById('rent-rows');
         tbody.innerHTML = '';
 
-        dadosAnteriores.forEach((d) => {
-            const row = criarLinha();
-            preencherLinha(row, d, true);
-            tbody.appendChild(row);
-        });
-
-        recalcMes();
+          dadosAnteriores.forEach((d) => {
+              const row = criarLinha();
+              preencherLinha(row, d, true);
+              tbody.appendChild(row);
+          });
+          activeTenantIndex = 0;
+          renderTenantTabs();
+          recalcMes();
         saveData(false);
     }
 
@@ -1088,16 +1176,14 @@
           const rows = document.querySelectorAll('#rent-rows tr');
           const row = rows[rowIdx];
           if (!row) return texto;
-          const campoId = row.querySelector('.in-portal-id');
-          const campoSenha = row.querySelector('.in-portal-senha');
-          const portalId = campoId ? campoId.value.trim() : '';
-          const portalSenha = campoSenha ? campoSenha.value.trim() : '';
-          if (!portalId && !portalSenha) return texto;
-          let complemento = '';
-          if (portalId) {
-              const link = 'https://centersoft-web.github.io/portal-do-inquilino/?id=' + encodeURIComponent(portalId);
-              complemento = `\n\nPode conferir também o lançamento através do link:\n${link}`;
-          }
+          const portalLink = row.querySelector('.in-portal-link').value.trim();
+          const portalId = row.querySelector('.in-portal-id').value.trim();
+          const portalSenha = row.querySelector('.in-portal-senha').value.trim();
+          if (!portalLink && !portalId && !portalSenha) return texto;
+          const link = portalLink && !/^https?:\/\//i.test(portalLink) ? 'https://' + portalLink : portalLink;
+          let complemento = '\n\nPode conferir também o lançamento através do link:';
+          if (link) complemento += `\n${link}`;
+          if (portalId) complemento += `\nID Portal (Login): ${portalId}`;
           if (portalSenha) complemento += `\nSenha: ${portalSenha}`;
           return texto + complemento;
       }
