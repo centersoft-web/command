@@ -8,7 +8,7 @@
     <meta name="description"
           content="Sistema patrimonial modular para gestão financeira, imobiliária, 
         contratual e patrimonial, desenvolvido para operação local diretamente no navegador.">
-    <title>ImobiFlow - Gerenciamento de Alugueis by CenterSoft</title>
+    <title>ImobiFlow - Gerenciamento de Aluguéis by CenterSoft</title>
     <link rel="icon" href="icon.ico" type="image/x-icon">
     <link rel="shortcut icon" href="icon.ico" type="image/x-icon">
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
@@ -126,7 +126,7 @@
 <div id="login-overlay" style="display: none; opacity: 0;">
     <div class="glass-card">
         <div class="logo-btn" style="margin: 0 auto 20px auto;">M</div>
-        <h2 class="titulo-master" style="font-size: 1.3rem;">ImobiFlow - Gerenciamento de Alugueis</h2>
+        <h2 class="titulo-master" style="font-size: 1.3rem;">ImobiFlow - Gerenciamento de Aluguéis</h2>
         <p class="subtitulo-master" style="margin-bottom: 25px;">Acesso Reservado</p>
         <input type="password" id="senhaSistema" placeholder="Senha">
         <button class="primary-btn" onclick="fazerLogin()">Entrar</button>
@@ -646,7 +646,7 @@
                 try {
                     const backup = JSON.parse(await file.text());
 
-                    const appsAceitos = ['Calc Center', 'ImobiFlow - Gerenciamento de Aluguéis', 'ImobiGest - Gerenciamento de Alugueis', 'MyTask'];
+                    const appsAceitos = ['Calc Center', 'ImobiFlow - Gerenciamento de Aluguéis', 'ImobiGest - Gerenciamento de Aluguéis', 'MyTask'];
                     if (!appsAceitos.includes(backup.app)) {
                         alert('❌ Arquivo inválido. Não é um backup compatível.');
                         resolve(null); return;
@@ -714,7 +714,7 @@
         }
 
         const backup = {
-            app: 'ImobiFlow - Gerenciamento de Alugueis',
+            app: 'ImobiFlow - Gerenciamento de Aluguéis',
             versao: '3.0',
             geradoEm: new Date().toISOString(),
             tipo: 'pre-restauracao',
