@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="manifest" href="/command/manifest.json">
+    <link rel="manifest" href="/imobiflow/manifest.json">
     <meta name="theme-color" content="#060b1a">
     <meta name="description"
           content="Sistema patrimonial modular para gestão financeira, imobiliária, 
         contratual e patrimonial, desenvolvido para operação local diretamente no navegador.">
-    <title>Command Center by Center Soft Inc.®</title>
+    <title>ImobiFlow - Gerenciamento de Alugueis by CenterSoft</title>
     <link rel="icon" href="icon.ico" type="image/x-icon">
     <link rel="shortcut icon" href="icon.ico" type="image/x-icon">
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
@@ -126,7 +126,7 @@
 <div id="login-overlay" style="display: none; opacity: 0;">
     <div class="glass-card">
         <div class="logo-btn" style="margin: 0 auto 20px auto;">M</div>
-        <h2 class="titulo-master" style="font-size: 1.3rem;">Command Center</h2>
+        <h2 class="titulo-master" style="font-size: 1.3rem;">ImobiFlow - Gerenciamento de Alugueis</h2>
         <p class="subtitulo-master" style="margin-bottom: 25px;">Acesso Reservado</p>
         <input type="password" id="senhaSistema" placeholder="Senha">
         <button class="primary-btn" onclick="fazerLogin()">Entrar</button>
@@ -175,8 +175,8 @@
 
 <main class="main-content">
     <div id="welcome-screen" class="welcome">
-        <h2 class="titulo-master">Command Center</h2>
-        <p class="subtitulo-master">Sistema Patrimonial Elite</p>
+        <h2 class="titulo-master">ImobiFlow - Gerenciamento de Aluguéis</h2>
+        <p class="subtitulo-master">Administração Imobiliária Elite</p>
     </div>
     <iframe id="content-frame"></iframe>
 </main>
@@ -602,7 +602,7 @@
         }
 
         const backup = {
-            app: 'Command Center',
+            app: 'ImobiFlow - Gerenciamento de Aluguéis',
             versao: '3.0',
             geradoEm: new Date().toISOString(),
             tipo: 'completo',
@@ -646,7 +646,7 @@
                 try {
                     const backup = JSON.parse(await file.text());
 
-                    const appsAceitos = ['Calc Center', 'Command Center', 'Management Center', 'Agenda de Tarefas'];
+                    const appsAceitos = ['Calc Center', 'ImobiFlow Gerenciamento de Aluguéis', 'ImobiGest - Gerenciamento de Alugueis', 'MyTask'];
                     if (!appsAceitos.includes(backup.app)) {
                         alert('❌ Arquivo inválido. Não é um backup compatível.');
                         resolve(null); return;
@@ -714,7 +714,7 @@
         }
 
         const backup = {
-            app: 'Command Center',
+            app: 'ImobiFlow - Gerenciamento de Alugueis',
             versao: '3.0',
             geradoEm: new Date().toISOString(),
             tipo: 'pre-restauracao',
@@ -910,8 +910,8 @@
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/command/sw.js", {
-      scope: "/command/"
+    navigator.serviceWorker.register("/imobiflow/sw.js", {
+      scope: "/imobiglow/"
     })
     .then(() => {
       console.log("Service Worker registrado com sucesso!");
