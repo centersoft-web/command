@@ -117,13 +117,21 @@
         .main-content { flex-grow: 1; position: relative; display: flex; flex-direction: column; }
         #content-frame { width: 100%; height: 100%; border: none; display: none; background: white; border-radius: 10px 0 0 0;}
         .welcome { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        @media (max-width: 600px) {
+            .titulo-master { font-size: 1.25rem; letter-spacing: .06em; text-align: center; padding: 0 12px; }
+            .subtitulo-master { letter-spacing: .15em; text-align: center; }
+            .sidebar { width: 50px; flex-shrink: 0; padding: 10px 0; overflow-y: auto; }
+            .nav-item { width: 38px; height: 38px; margin-bottom: 6px; }
+            .glass-card { max-width: calc(100vw - 65px); padding: 20px; }
+            #config-modal > .glass-card { left: 55px !important; bottom: 12px !important; width: calc(100vw - 65px) !important; max-height: calc(100vh - 24px) !important; }
+        }
     </style>
 </head>
 <body>
     
 <div class="fundo-background"></div>
 
-<div id="login-overlay" style="display: none; opacity: 0;">
+<div id="login-overlay" style="display: flex; opacity: 1;">
     <div class="glass-card">
         <div class="logo-btn" style="margin: 0 auto 20px auto;">M</div>
         <h2 class="titulo-master" style="font-size: 1.3rem;">ImobiFlow - Gerenciamento de Aluguéis</h2>
@@ -155,7 +163,7 @@
     </div>
 </div>
 
-<nav class="sidebar" id="sidebar">
+<nav class="sidebar locked" id="sidebar">
     <div class="logo-btn" onclick="goHome()">M</div>
     <button class="nav-item" title="Aluguéis" onclick="openModule('Gestão de Aluguéis.html', this)">💰</button>
     <button class="nav-item" title="Imóveis & IPTU" onclick="openModule('Imóveis & IPTU & Serviços.html', this)">🏠</button>
@@ -208,52 +216,78 @@
 </div>
 
 <script>
-    let SENHA_MESTRE = localStorage.getItem('senhaMaster') !== null ? localStorage.getItem('senhaMaster') : "";
-
-    function fazerLogin() {
-        if (document.getElementById('senhaSistema').value === SENHA_MESTRE) {
-            document.getElementById('login-overlay').style.opacity = '0';
-            setTimeout(() => {
-                document.getElementById('login-overlay').style.display = 'none';
-                document.getElementById('sidebar').classList.remove('locked');
-            }, 500);
-        } else { alert("Senha Incorreta"); }
-        document.getElementById('senhaSistema').value = '';
+    // PBKDF2 protege a senha armazenada contra leitura direta, mas não substitui autenticação em servidor.
+    const _senhaKey = 'senhaMasterHash';
+    let _autenticado = false;
+    function _temSenha() { return !!localStorage.getItem(_senhaKey) || !!localStorage.getItem('senhaMaster'); }
+    function _bytes64(bytes) { let str = ''; for (const b of bytes) str += String.fromCharCode(b); return btoa(str); }
+    function _de64(str) { return Uint8Array.from(atob(str), c => c.charCodeAt(0)); }
+    async function _derivarSenha(senha, salt, iteracoes = 210000) {
+        if (!crypto.subtle) throw new Error('Criptografia indisponível. Abra em HTTPS ou localhost.');
+        const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveBits']);
+        return _bytes64(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:iteracoes,hash:'SHA-256'},key,256)));
     }
-
-    function fazerLogout() {
-        goHome();
-        const overlay = document.getElementById('login-overlay');
-        overlay.style.display = 'flex';
-        setTimeout(() => { overlay.style.opacity = '1'; }, 10);
-        document.getElementById('sidebar').classList.add('locked');
-    }
-
-    function abrirConfig() { document.getElementById('config-modal').style.display = 'flex'; }
-    function fecharConfig() { document.getElementById('config-modal').style.display = 'none'; }
-
-    function salvarNovaSenha() {
-        if (document.getElementById('senhaAtual').value === SENHA_MESTRE) {
-            let nova = document.getElementById('senhaNova').value;
-            SENHA_MESTRE = nova;
-            localStorage.setItem('senhaMaster', nova);
-
-            if (nova === "") {
-                alert("Senha removida com sucesso! Agora o acesso é direto.");
-            } else {
-                alert("Senha alterada com sucesso!");
-            }
-
-            fecharConfig();
-            document.getElementById('senhaAtual').value = '';
-            document.getElementById('senhaNova').value = '';
-        } else {
-            alert("Senha atual incorreta.");
+    async function _verificarSenha(senha) {
+        const salvo = localStorage.getItem(_senhaKey);
+        if (salvo) {
+            const obj = JSON.parse(salvo);
+            const hash = await _derivarSenha(senha, _de64(obj.salt), obj.iteracoes);
+            return hash === obj.hash;
         }
+        return senha === (localStorage.getItem('senhaMaster') || '');
     }
+    async function _gravarSenha(senha) {
+        if (!senha) { localStorage.removeItem(_senhaKey); localStorage.removeItem('senhaMaster'); return; }
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iteracoes = 210000;
+        const hash = await _derivarSenha(senha, salt, iteracoes);
+        localStorage.setItem(_senhaKey, JSON.stringify({salt:_bytes64(salt),iteracoes,hash}));
+        localStorage.removeItem('senhaMaster');
+    }
+    function _mostrarLogin() {
+        _autenticado = false;
+        document.getElementById('sidebar').classList.add('locked');
+        const overlay = document.getElementById('login-overlay');
+        overlay.style.display = 'flex'; overlay.style.opacity = '1';
+    }
+    function _liberarAcesso() {
+        _autenticado = true;
+        document.getElementById('sidebar').classList.remove('locked');
+        const overlay = document.getElementById('login-overlay');
+        overlay.style.opacity = '0';
+        setTimeout(() => { if (_autenticado) overlay.style.display = 'none'; }, 500);
+    }
+    async function fazerLogin() {
+        const campo = document.getElementById('senhaSistema');
+        const senha = campo.value; campo.value = '';
+        try {
+            if (await _verificarSenha(senha)) {
+                // Migração automática do formato antigo em texto puro.
+                if (!localStorage.getItem(_senhaKey) && senha) await _gravarSenha(senha);
+                _liberarAcesso();
+            } else alert('Senha incorreta.');
+        } catch (e) { alert('Não foi possível validar a senha: ' + e.message); }
+    }
+    function fazerLogout() {
+        goHome(); fecharConfig(); _mostrarLogin();
+    }
+    function abrirConfig() { if (_autenticado) document.getElementById('config-modal').style.display = 'flex'; }
+    function fecharConfig() { document.getElementById('config-modal').style.display = 'none'; }
+    async function salvarNovaSenha() {
+        const atual = document.getElementById('senhaAtual');
+        const nova = document.getElementById('senhaNova');
+        try {
+            if (!await _verificarSenha(atual.value)) { alert('Senha atual incorreta.'); return; }
+            await _gravarSenha(nova.value);
+            alert(nova.value ? 'Senha alterada com sucesso!' : 'Senha removida. O acesso será direto.');
+            fecharConfig();
+        } catch(e) { alert('Falha ao alterar senha: ' + e.message); }
+        finally { atual.value = ''; nova.value = ''; }
+    }
+    if (_temSenha()) _mostrarLogin(); else _liberarAcesso();
 
-    function openModule(url, btn) {
-        if (document.getElementById('sidebar').classList.contains('locked')) return;
+        function openModule(url, btn) {
+        if (!_autenticado) return;
         document.getElementById('welcome-screen').style.display = 'none';
         const frame = document.getElementById('content-frame');
         frame.style.display = 'block';
@@ -350,6 +384,55 @@
     /* ═══════════════════════════════════════════════════════════════
      * INDEXEDDB — EXPORTAÇÃO
      * ═══════════════════════════════════════════════════════════════ */
+    // Codificação reversível para valores IndexedDB que JSON puro não preserva.
+    async function _serializarIDB(v, pilha = new WeakSet()) {
+        if (v === undefined) return {__ifTipo:'Undefined'};
+        if (typeof v === 'bigint') return {__ifTipo:'BigInt',v:String(v)};
+        if (typeof v === 'number' && !Number.isFinite(v)) return {__ifTipo:'Number',v:String(v)};
+        if (v === null || typeof v !== 'object') return v;
+        if (pilha.has(v)) throw new Error('Referência circular ou compartilhada não suportada no backup');
+        pilha.add(v);
+        try {
+            if (v instanceof Date) return {__ifTipo:'Date',v:v.toISOString()};
+            if (v instanceof Blob) return {__ifTipo:'Blob',v:_bytes64(new Uint8Array(await v.arrayBuffer())),mime:v.type,nome:v instanceof File?v.name:null};
+            if (v instanceof ArrayBuffer) return {__ifTipo:'ArrayBuffer',v:_bytes64(new Uint8Array(v))};
+            if (ArrayBuffer.isView(v)) return {__ifTipo:'TypedArray',tipo:v.constructor.name,v:_bytes64(new Uint8Array(v.buffer,v.byteOffset,v.byteLength))};
+            if (v instanceof RegExp) return {__ifTipo:'RegExp',v:v.source,flags:v.flags};
+            if (v instanceof Map) return {__ifTipo:'Map',v:await Promise.all([...v].map(async ([k,x])=>[await _serializarIDB(k,pilha),await _serializarIDB(x,pilha)]))};
+            if (v instanceof Set) return {__ifTipo:'Set',v:await Promise.all([...v].map(x=>_serializarIDB(x,pilha)))};
+            if (Array.isArray(v)) return await Promise.all(v.map(x=>_serializarIDB(x,pilha)));
+            const o={}; for (const [k,x] of Object.entries(v)) o[k]=await _serializarIDB(x,pilha); return o;
+        } finally { pilha.delete(v); }
+    }
+    function _desserializarIDB(v) {
+        if (v===null || typeof v!=='object') return v;
+        if (Array.isArray(v)) return v.map(_desserializarIDB);
+        if (v.__ifTipo) {
+            switch(v.__ifTipo) {
+                case 'Undefined': return undefined;
+                case 'BigInt': return BigInt(v.v);
+                case 'Number': return Number(v.v);
+                case 'Date': return new Date(v.v);
+                case 'Blob': { const bytes=_de64(v.v); return v.nome!==null ? new File([bytes],v.nome,{type:v.mime}) : new Blob([bytes],{type:v.mime}); }
+                case 'ArrayBuffer': return _de64(v.v).buffer;
+                case 'TypedArray': { const b=_de64(v.v).buffer; if(v.tipo==='DataView') return new DataView(b); const ctor=globalThis[v.tipo]; if(typeof ctor!=='function') throw new Error('Tipo binário não suportado: '+v.tipo); return new ctor(b); }
+                case 'RegExp': return new RegExp(v.v,v.flags);
+                case 'Map': return new Map(v.v.map(([k,x])=>[_desserializarIDB(k),_desserializarIDB(x)]));
+                case 'Set': return new Set(v.v.map(_desserializarIDB));
+            }
+        }
+        const o={}; for(const [k,x] of Object.entries(v)) Object.defineProperty(o,k,{value:_desserializarIDB(x),enumerable:true,writable:true,configurable:true}); return o;
+    }
+    async function _excluirBanco(nome) {
+        await new Promise((resolve,reject)=>{
+            const req=indexedDB.deleteDatabase(nome);
+            const timer=setTimeout(()=>reject(new Error('Tempo excedido ao excluir banco '+nome)),10000);
+            req.onsuccess=()=>{clearTimeout(timer);resolve();};
+            req.onerror=()=>{clearTimeout(timer);reject(req.error||new Error('Falha ao excluir '+nome));};
+            req.onblocked=()=>{ /* aguarda liberação até o timeout */ };
+        });
+    }
+
     async function _coletarTodoIndexedDB() {
         if (!window.indexedDB) return { _aviso: 'IndexedDB não disponível' };
         if (typeof indexedDB.databases !== 'function') {
@@ -383,7 +466,7 @@
             req.onblocked = () => reject(new Error('bloqueado por outra aba'));
             req.onsuccess = async () => {
                 const db = req.result;
-                const exportado = { version: db.version, stores: {} };
+                const exportado = { version: db.version, serializacao: 'tipada-v1', stores: {} };
 
                 try {
                     const nomes = Array.from(db.objectStoreNames);
@@ -432,12 +515,13 @@
                 for (let i = 0; i < values.length; i++) {
                     records.push({ key: keys[i], value: values[i] });
                 }
-                resolve({
+                Promise.all(records.map(async rec => ({key:await _serializarIDB(rec.key),value:await _serializarIDB(rec.value)})))
+                .then(serializados => resolve({
                     keyPath: store.keyPath,
                     autoIncrement: !!store.autoIncrement,
                     indexes: indexes,
-                    records: records
-                });
+                    records: serializados
+                })).catch(reject);
             }
 
             reqVal.onsuccess = () => { values = reqVal.result; tentar(); };
@@ -486,12 +570,7 @@
     }
 
     async function _recriarBancoIDB(nome, dadosBanco) {
-        await new Promise(resolve => {
-            const req = indexedDB.deleteDatabase(nome);
-            req.onsuccess = () => resolve();
-            req.onerror = () => resolve();
-            req.onblocked = () => resolve();
-        });
+        await _excluirBanco(nome);
 
         const version = dadosBanco.version || 1;
         const stores = dadosBanco.stores || {};
@@ -539,20 +618,14 @@
                         const store = tx.objectStore(storeName);
 
                         for (const rec of records) {
-                            try {
-                                if (temKeyPath) {
-                                    store.put(rec.value);
-                                } else {
-                                    store.put(rec.value, rec.key);
-                                }
-                                registrosGravados++;
-                            } catch (e) {
-                                // tx contabiliza no final
-                            }
+                            const valor = dadosBanco.serializacao === 'tipada-v1' ? _desserializarIDB(rec.value) : rec.value;
+                            const chave = dadosBanco.serializacao === 'tipada-v1' ? _desserializarIDB(rec.key) : rec.key;
+                            if (temKeyPath) store.put(valor);
+                            else store.put(valor, chave);
                         }
 
                         await new Promise((res, rej) => {
-                            tx.oncomplete = () => res();
+                            tx.oncomplete = () => { registrosGravados += records.length; res(); };
                             tx.onerror = () => rej(tx.error);
                             tx.onabort = () => rej(tx.error || new Error('transação abortada'));
                         });
@@ -580,6 +653,11 @@
         const ls = _coletarTudoLocalStorage();
         const idb = await _coletarTodoIndexedDB();
 
+        const errosIDB = Object.entries(idb).filter(([nome, dados]) => nome === '_aviso' || (dados && dados._erro));
+        if (errosIDB.length) {
+            alert('Backup interrompido: não foi possível exportar todos os bancos IndexedDB.\n' + errosIDB.map(([k,v]) => k + ': ' + (typeof v === 'string' ? v : v._erro)).join('\n'));
+            abrirConfig(); return;
+        }
         const totalLS = Object.keys(ls).length;
         const nomesIDB = Object.keys(idb).filter(n => !n.startsWith('_'));
         let totalRegistrosIDB = 0;
@@ -603,7 +681,7 @@
 
         const backup = {
             app: 'ImobiFlow - Gerenciamento de Aluguéis',
-            versao: '3.0',
+            versao: '3.1',
             geradoEm: new Date().toISOString(),
             tipo: 'completo',
             dados: ls,
@@ -705,6 +783,11 @@
         const ls = _coletarTudoLocalStorage();
         const idb = await _coletarTodoIndexedDB();
 
+        const errosIDB = Object.entries(idb).filter(([nome, dados]) => nome === '_aviso' || (dados && dados._erro));
+        if (errosIDB.length) {
+            alert('Backup interrompido: não foi possível exportar todos os bancos IndexedDB.\n' + errosIDB.map(([k,v]) => k + ': ' + (typeof v === 'string' ? v : v._erro)).join('\n'));
+            abrirConfig(); return;
+        }
         const totalLS = Object.keys(ls).length;
         const nomesIDB = Object.keys(idb).filter(n => !n.startsWith('_'));
 
@@ -715,7 +798,7 @@
 
         const backup = {
             app: 'ImobiFlow - Gerenciamento de Aluguéis',
-            versao: '3.0',
+            versao: '3.1',
             geradoEm: new Date().toISOString(),
             tipo: 'pre-restauracao',
             dados: ls,
@@ -740,6 +823,10 @@
         if (!resultado) { abrirConfig(); return; }
 
         const { backup, nomeArquivo } = resultado;
+        if (backup.indexedDB && (backup.indexedDB._aviso || Object.values(backup.indexedDB).some(b => b && b._erro))) {
+            alert('Backup IndexedDB incompleto. Restauração cancelada para proteger os dados atuais.');
+            abrirConfig(); return;
+        }
         const plano = _achatarBackup(backup);
         const totalLS = Object.keys(plano).length;
 
@@ -862,31 +949,28 @@
             catch (e) { falhas.push(k + ': ' + e.message); }
         });
 
-        if (bancosIDB.length && window.indexedDB) {
-            for (const nome of bancosIDB) {
-                await new Promise(res => {
-                    const req = indexedDB.deleteDatabase(nome);
-                    req.onsuccess = () => res();
-                    req.onerror = () => res();
-                    req.onblocked = () => res();
-                });
-            }
+        let bancosApagados = 0;
+        for (const nome of bancosIDB) {
+            try { await _excluirBanco(nome); bancosApagados++; }
+            catch (e) { falhas.push('IndexedDB ' + nome + ': ' + e.message); }
         }
 
         if ('caches' in window) {
             try {
                 const cs = await caches.keys();
-                await Promise.allSettled(cs.map(k => caches.delete(k)));
-            } catch (e) { /* silencioso */ }
+                const results = await Promise.all(cs.map(k => caches.delete(k)));
+                if (results.some(ok => !ok)) falhas.push('Alguns caches não foram excluídos');
+            } catch (e) { falhas.push('Cache: ' + e.message); }
         }
         if ('serviceWorker' in navigator) {
             try {
                 const regs = await navigator.serviceWorker.getRegistrations();
-                await Promise.allSettled(regs.map(r => r.unregister()));
-            } catch (e) { /* silencioso */ }
+                const results = await Promise.all(regs.map(r => r.unregister()));
+                if (results.some(ok => !ok)) falhas.push('Alguns Service Workers não foram removidos');
+            } catch (e) { falhas.push('Service Worker: ' + e.message); }
         }
 
-        SENHA_MESTRE = '';
+        _autenticado = false;
 
         if (falhas.length) {
             alert(
