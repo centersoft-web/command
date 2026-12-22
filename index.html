@@ -911,7 +911,7 @@
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/imobiflow/sw.js", {
-      scope: "/imobiglow/"
+      scope: "/imobiflow/"
     })
     .then(() => {
       console.log("Service Worker registrado com sucesso!");
