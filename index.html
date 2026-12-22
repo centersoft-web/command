@@ -646,7 +646,7 @@
                 try {
                     const backup = JSON.parse(await file.text());
 
-                    const appsAceitos = ['Calc Center', 'ImobiFlow Gerenciamento de Aluguéis', 'ImobiGest - Gerenciamento de Alugueis', 'MyTask'];
+                    const appsAceitos = ['Calc Center', 'ImobiFlow - Gerenciamento de Aluguéis', 'ImobiGest - Gerenciamento de Alugueis', 'MyTask'];
                     if (!appsAceitos.includes(backup.app)) {
                         alert('❌ Arquivo inválido. Não é um backup compatível.');
                         resolve(null); return;
